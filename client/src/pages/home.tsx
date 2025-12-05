@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation } from "@tanstack/react-query";
-import { Search, Sparkles, Loader2, AlertCircle } from "lucide-react";
+import { Search, Sparkles, Loader2, AlertCircle, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -73,25 +73,25 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-background">
+    <div className="min-h-[calc(100vh-4rem)] bg-background" data-testid="home-page">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {!result && (
-          <div className="flex flex-col items-center justify-center pt-16">
+          <div className="flex flex-col items-center justify-center pt-16" data-testid="input-section">
             <div className="text-center mb-8">
               <div className="flex items-center justify-center gap-3 mb-4">
                 <Sparkles className="h-10 w-10 text-primary" />
-                <h1 className="text-3xl font-semibold text-foreground">Amazon Listing Optimizer</h1>
+                <h1 className="text-3xl font-semibold text-foreground" data-testid="heading-main">Amazon Listing Optimizer</h1>
               </div>
-              <p className="text-muted-foreground text-lg max-w-xl">
+              <p className="text-muted-foreground text-lg max-w-xl" data-testid="text-description">
                 Transform your Amazon product listings with AI-powered optimization.
                 Get better titles, bullet points, and descriptions in seconds.
               </p>
             </div>
 
-            <Card className="w-full max-w-2xl">
+            <Card className="w-full max-w-2xl" data-testid="card-asin-input">
               <CardContent className="p-8">
                 <Form {...form}>
-                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6" data-testid="form-optimize">
                     <FormField
                       control={form.control}
                       name="asin"
@@ -109,8 +109,8 @@ export default function Home() {
                               />
                             </FormControl>
                           </div>
-                          <FormMessage />
-                          <p className="text-sm text-muted-foreground mt-2">
+                          <FormMessage data-testid="text-asin-error" />
+                          <p className="text-sm text-muted-foreground mt-2" data-testid="text-asin-helper">
                             Enter the 10-character Amazon Standard Identification Number
                           </p>
                         </FormItem>
@@ -118,7 +118,7 @@ export default function Home() {
                     />
 
                     {error && (
-                      <Alert variant="destructive">
+                      <Alert variant="destructive" data-testid="alert-error">
                         <AlertCircle className="h-4 w-4" />
                         <AlertDescription>{error}</AlertDescription>
                       </Alert>
@@ -148,8 +148,8 @@ export default function Home() {
               </CardContent>
             </Card>
 
-            <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl">
-              <div className="text-center p-6">
+            <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl" data-testid="features-grid">
+              <div className="text-center p-6" data-testid="feature-fetch">
                 <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
                   <Search className="h-6 w-6 text-primary" />
                 </div>
@@ -158,7 +158,7 @@ export default function Home() {
                   Automatically extract titles, bullet points, and descriptions from Amazon
                 </p>
               </div>
-              <div className="text-center p-6">
+              <div className="text-center p-6" data-testid="feature-ai">
                 <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
                   <Sparkles className="h-6 w-6 text-primary" />
                 </div>
@@ -167,7 +167,7 @@ export default function Home() {
                   Get improved, keyword-rich content optimized for conversions
                 </p>
               </div>
-              <div className="text-center p-6">
+              <div className="text-center p-6" data-testid="feature-history">
                 <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
                   <svg className="h-6 w-6 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -179,15 +179,22 @@ export default function Home() {
                 </p>
               </div>
             </div>
+
+            <Alert className="mt-8 max-w-2xl" data-testid="alert-info">
+              <Info className="h-4 w-4" />
+              <AlertDescription>
+                This tool uses AI to generate optimized content. Results may be based on sample data if Amazon scraping is blocked.
+              </AlertDescription>
+            </Alert>
           </div>
         )}
 
         {result && (
-          <div className="space-y-6">
+          <div className="space-y-6" data-testid="results-section">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
-                <h2 className="text-2xl font-semibold text-foreground">Optimization Results</h2>
-                <p className="text-muted-foreground">
+                <h2 className="text-2xl font-semibold text-foreground" data-testid="heading-results">Optimization Results</h2>
+                <p className="text-muted-foreground" data-testid="text-result-asin">
                   ASIN: <span className="font-mono">{result.asin}</span>
                 </p>
               </div>

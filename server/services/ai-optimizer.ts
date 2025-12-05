@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { ProductData } from './scraper';
 
 export interface OptimizationResult {
@@ -8,6 +9,13 @@ export interface OptimizationResult {
 }
 
 const OPENROUTER_API_URL = 'https://openrouter.ai/api/v1/chat/completions';
+
+const aiResponseSchema = z.object({
+  optimizedTitle: z.string().min(1),
+  optimizedBulletPoints: z.array(z.string()).min(1).max(7),
+  optimizedDescription: z.string().min(1),
+  keywords: z.array(z.string()).min(1).max(10),
+});
 
 export async function optimizeWithAI(productData: ProductData): Promise<OptimizationResult> {
   const apiKey = process.env.OPENROUTER_API_KEY;
@@ -41,7 +49,7 @@ Key optimization principles:
 - Descriptions should be persuasive but truthful, avoiding unsubstantiated claims
 - Keywords should be relevant, high-volume search terms
 
-Always respond with valid JSON in the exact format requested.`,
+Always respond with valid JSON in the exact format requested. Do not include any text outside the JSON object.`,
           },
           {
             role: 'user',
@@ -112,7 +120,7 @@ OPTIMIZATION REQUIREMENTS:
    - Mix of broad and specific terms
    - Could improve organic ranking
 
-Respond ONLY with a valid JSON object in this exact format:
+Respond ONLY with a valid JSON object in this exact format (no markdown, no code blocks, just raw JSON):
 {
   "optimizedTitle": "Your optimized title here",
   "optimizedBulletPoints": ["Bullet 1", "Bullet 2", "Bullet 3", "Bullet 4", "Bullet 5"],
@@ -123,22 +131,46 @@ Respond ONLY with a valid JSON object in this exact format:
 
 function parseAIResponse(content: string, originalData: ProductData): OptimizationResult {
   try {
-    const jsonMatch = content.match(/\{[\s\S]*\}/);
+    let cleanedContent = content.trim();
+    
+    if (cleanedContent.startsWith('```json')) {
+      cleanedContent = cleanedContent.slice(7);
+    } else if (cleanedContent.startsWith('```')) {
+      cleanedContent = cleanedContent.slice(3);
+    }
+    if (cleanedContent.endsWith('```')) {
+      cleanedContent = cleanedContent.slice(0, -3);
+    }
+    cleanedContent = cleanedContent.trim();
+
+    const jsonMatch = cleanedContent.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
-      throw new Error('No JSON found in response');
+      throw new Error('No JSON object found in response');
     }
 
     const parsed = JSON.parse(jsonMatch[0]);
 
+    const validated = aiResponseSchema.safeParse(parsed);
+    
+    if (!validated.success) {
+      console.error('AI response validation failed:', validated.error);
+      return {
+        optimizedTitle: parsed.optimizedTitle || originalData.title,
+        optimizedBulletPoints: Array.isArray(parsed.optimizedBulletPoints) 
+          ? parsed.optimizedBulletPoints.slice(0, 5).map(String)
+          : originalData.bulletPoints,
+        optimizedDescription: parsed.optimizedDescription || originalData.description,
+        keywords: Array.isArray(parsed.keywords) 
+          ? parsed.keywords.slice(0, 5).map(String)
+          : ['product', 'quality', 'premium', 'best-seller', 'highly-rated'],
+      };
+    }
+
     return {
-      optimizedTitle: parsed.optimizedTitle || originalData.title,
-      optimizedBulletPoints: Array.isArray(parsed.optimizedBulletPoints) 
-        ? parsed.optimizedBulletPoints.slice(0, 5) 
-        : originalData.bulletPoints,
-      optimizedDescription: parsed.optimizedDescription || originalData.description,
-      keywords: Array.isArray(parsed.keywords) 
-        ? parsed.keywords.slice(0, 5) 
-        : ['product', 'quality', 'premium', 'best-seller', 'highly-rated'],
+      optimizedTitle: validated.data.optimizedTitle,
+      optimizedBulletPoints: validated.data.optimizedBulletPoints.slice(0, 5),
+      optimizedDescription: validated.data.optimizedDescription,
+      keywords: validated.data.keywords.slice(0, 5),
     };
   } catch (error) {
     console.error('Failed to parse AI response:', error);
@@ -148,9 +180,10 @@ function parseAIResponse(content: string, originalData: ProductData): Optimizati
 
 function getMockOptimization(productData: ProductData): OptimizationResult {
   const titleKeywords = extractKeywords(productData.title);
+  const mainKeyword = titleKeywords[0] || 'Product';
   
   return {
-    optimizedTitle: `Premium ${titleKeywords.slice(0, 3).join(' ')} - High Quality ${titleKeywords[0] || 'Product'} with Advanced Features & Superior Performance | Top Rated`,
+    optimizedTitle: `Premium ${mainKeyword} - High Quality with Advanced Features & Superior Performance | Top Rated`,
     optimizedBulletPoints: [
       `SUPERIOR QUALITY: Crafted with premium materials for exceptional durability and long-lasting performance that exceeds expectations`,
       `ADVANCED TECHNOLOGY: Features cutting-edge innovation designed to enhance your experience and deliver outstanding results`,
@@ -158,19 +191,19 @@ function getMockOptimization(productData: ProductData): OptimizationResult {
       `VERSATILE COMPATIBILITY: Works seamlessly with multiple devices and systems for maximum flexibility and convenience`,
       `SATISFACTION GUARANTEED: Backed by comprehensive customer support and quality assurance for your peace of mind`,
     ],
-    optimizedDescription: `Discover the difference with this exceptional product designed for those who demand the best. Our ${titleKeywords[0] || 'product'} combines innovative technology with premium craftsmanship to deliver an unparalleled experience.\n\nWhether you're a professional or enthusiast, you'll appreciate the attention to detail and quality materials used in every component. The intuitive design ensures easy setup and operation, while advanced features provide the performance you need.\n\nWhat sets this product apart is our commitment to excellence. Every unit undergoes rigorous quality testing to ensure it meets our high standards. Plus, our dedicated customer support team is always ready to assist with any questions or concerns.\n\nUpgrade your experience today and join thousands of satisfied customers who have made the switch. Order now and experience the difference quality makes!`,
+    optimizedDescription: `Discover the difference with this exceptional product designed for those who demand the best. Our ${mainKeyword} combines innovative technology with premium craftsmanship to deliver an unparalleled experience.\n\nWhether you're a professional or enthusiast, you'll appreciate the attention to detail and quality materials used in every component. The intuitive design ensures easy setup and operation, while advanced features provide the performance you need.\n\nWhat sets this product apart is our commitment to excellence. Every unit undergoes rigorous quality testing to ensure it meets our high standards. Plus, our dedicated customer support team is always ready to assist with any questions or concerns.\n\nUpgrade your experience today and join thousands of satisfied customers who have made the switch. Order now and experience the difference quality makes!`,
     keywords: [
-      titleKeywords[0] || 'premium product',
-      `${titleKeywords[0] || 'product'} accessories`,
-      `best ${titleKeywords[0] || 'product'}`,
-      `${titleKeywords[0] || 'product'} for home`,
-      `professional ${titleKeywords[0] || 'product'}`,
+      `${mainKeyword}`.toLowerCase(),
+      `${mainKeyword} accessories`.toLowerCase(),
+      `best ${mainKeyword}`.toLowerCase(),
+      `${mainKeyword} for home`.toLowerCase(),
+      `professional ${mainKeyword}`.toLowerCase(),
     ],
   };
 }
 
 function extractKeywords(text: string): string[] {
-  const stopWords = ['the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by', 'from', 'as', 'is', 'was', 'are', 'were', 'been', 'be', 'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would', 'could', 'should', 'may', 'might', 'can', 'this', 'that', 'these', 'those'];
+  const stopWords = ['the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by', 'from', 'as', 'is', 'was', 'are', 'were', 'been', 'be', 'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would', 'could', 'should', 'may', 'might', 'can', 'this', 'that', 'these', 'those', 'sample', 'product', 'asin'];
   
   return text
     .toLowerCase()
